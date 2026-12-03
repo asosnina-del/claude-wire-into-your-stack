@@ -19,7 +19,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && npx --no-install eslint --fix server.js routes db tests >/dev/null 2>&1 || true"
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && { [ -x node_modules/.bin/eslint ] || { echo 'ESLint not found, run npm install' >&2; exit 2; }; } && { node_modules/.bin/eslint --fix server.js routes db tests >&2 || exit 2; }"
           }
         ]
       }
