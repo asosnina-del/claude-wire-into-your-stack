@@ -17,7 +17,9 @@ We added the `filesystem` MCP server in `.mcp.json` (project scope, so it travel
 
 The description is worded so it fires on the right requests. It starts with "Use only when the user asks to add, create, or change an API route or endpoint", gives concrete trigger phrases ("add a DELETE /users/:id endpoint"), and ends with an explicit "Do not use for" list (unrelated bug fixes, refactors, docs-only edits, tooling, questions). Claude matches on that text, so the specific examples make it load for route work and stay out of the way otherwise.
 
-**Result:** I asked to "plan how to add a `GET /users/:id/summary` endpoint, don't write code yet" without naming the skill. `add-route` did not trigger: Claude never invoked it. It read `routes/users.js` and `db/store.js` and wrote a plan, and only mentioned the skill as something to use at implementation time. The "don't write code yet" wording and the planning framing probably kept it out, but that is a guess. If we want planning requests to load it, the description needs to say so.
+**Description change:** the first version of the description only covered add/create/change requests, and a planning request ("plan how to add `GET /users/:id/summary`, don't write code yet") did not trigger it. Claude read the code and wrote a plan without loading the skill. I tightened the description to say "plan, design, add, create, or change" and to cover planning requests that say not to write code yet, and added planning examples.
+
+**Result:** I then asked "Add a GET /users/:id/summary endpoint." without naming the skill, and `add-route` did trigger: Claude invoked it through the Skill tool before touching any code, then followed its steps (store helper, route, tests, docs, `npm test` and `npm run lint`). Caveat: that prompt is a plain "add an endpoint" request, which the old description would very likely have matched too, so this run does not show that the tightened wording fixed the planning case. I have not re-run the planning-style prompt against the new description.
 
 ## 3) Command
 `/review-route <path>` (`.claude/commands/review-route.md`) runs a read-only review of a route file against our conventions. It checks error format, validation, 404 handling, access through the store, mounting, tests and docs. It reports findings as Must fix, Should fix and Nits, with a verdict line. It is worth a shortcut because we run the same review after every route change and want the same checklist and output format each time. It is also restricted by `allowed-tools` to `Read`, `Grep`, `Glob` and read-only git, so it cannot edit anything. The skill is for doing the work and the command is for checking it.
@@ -29,7 +31,12 @@ A `PostToolUse` hook in `.claude/settings.json` matches `Edit|Write` and runs `e
 
 **Failure handling:** the old command ended in `|| true` and sent all output to `/dev/null`, so a missing ESLint or a lint error it could not fix passed silently. The new command checks that `node_modules/.bin/eslint` exists and, if not, prints `ESLint not found, run npm install` to stderr and exits `2`. It also sends ESLint's output to stderr and exits `2` when ESLint fails. Exit code `2` on a `PostToolUse` hook feeds stderr back to Claude, so a problem is visible instead of swallowed. It still cannot undo the edit.
 
-**Result:** I deliberately edited `routes/health.js` (added a comment, then removed it). No hook output appeared in the session after either edit. That fits a clean run, since ESLint prints nothing when there is nothing to report, but it does not prove the hook fired. A follow-up `eslint` run on the same paths exited `0`. To prove the hook fires, make an edit that breaks a lint rule and check that the error comes back.
+**Result:** two attempts.
+- A harmless edit to `routes/health.js` (add a comment, remove it) produced no hook output. That fits a clean run but does not prove the hook fired.
+- A lint warning (an unused variable, `no-unused-vars`) also showed nothing: ESLint exits `0` on warnings, so the hook exits `0` and stays quiet.
+- A lint error did fire it. I added `undefinedForHookTest();` to `routes/health.js`, and the edit came back with `PostToolUse:Edit hook blocking error` and ESLint's output: `routes/health.js 4:1 error 'undefinedForHookTest' is not defined no-undef`, `1 problem (1 error, 0 warnings)`. `--fix` cannot repair an undefined name, so the line stayed until I removed it by hand. I reverted the edit, and `npm run lint` is clean again.
+
+So the hook runs after `Edit`, reports real errors back to Claude, and stays silent on clean runs and on warnings. It does not undo the edit. I did not test the missing-ESLint branch (`exit 2` with `ESLint not found, run npm install`).
 
 ## 5) Headless
 ```

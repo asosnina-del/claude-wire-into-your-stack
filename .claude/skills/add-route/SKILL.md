@@ -1,6 +1,6 @@
 ---
 name: add-route
-description: Use only when the user asks to add, create, or change an API route or endpoint in this Express project (e.g. "add a DELETE /users/:id endpoint", "add a /posts route", "change what PUT /users returns"). Do not use for other work such as fixing unrelated bugs, refactoring, docs-only edits, tooling, or questions about the code.
+description: Use only when the user asks to plan, design, add, create, or change an API route or endpoint in this Express project, including planning requests that say not to write code yet (e.g. "add a DELETE /users/:id endpoint", "add a /posts route", "change what PUT /users returns", "plan how to add GET /users/:id/summary", "design a /posts endpoint"). Do not use for other work such as fixing unrelated bugs, refactoring, docs-only edits, tooling, or questions about the code.
 ---
 
 # Add or change an API route
